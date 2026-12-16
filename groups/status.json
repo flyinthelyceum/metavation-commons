@@ -12,10 +12,10 @@
   {
    "g": 2,
    "showing": "piece",
-   "commit": "d83b280",
-   "committed": "2026-12-10T12:04:09-07:00",
-   "blob": "ece9410e712a6d86db5e1c3b3ee967768d7c122d",
-   "published": "2026-12-10T12:12:31-07:00",
+   "commit": "a4292f4",
+   "committed": "2026-12-16T15:17:44-07:00",
+   "blob": "4c8e7c235248cd1a1fe74559f36680731a88d038",
+   "published": "2026-12-16T15:26:28-07:00",
    "piece": "Mindless Color"
   },
   {
@@ -96,5 +96,5 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-14T10:47:45-07:00"
+ "changed_at": "2026-12-16T15:26:28-07:00"
 }

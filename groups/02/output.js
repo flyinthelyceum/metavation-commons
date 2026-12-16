@@ -66,6 +66,7 @@ export function make({ THREE, anchor, hue }) {
   const anchorInverseQuaternion = anchorWorldQuaternion.invert();
   const boids = [];
   let currentBlend = 0;
+  let releaseBurst = 0;
   let elapsed = 0;
   let seed = 1;
   const baseHue = ((hue % 360) + 360) % 360 / 360;
@@ -150,11 +151,24 @@ export function make({ THREE, anchor, hue }) {
   function addBoid() {
     const angle = random() * Math.PI * 2;
     const radius = Math.sqrt(random()) * 4.2;
+    const burstIndex = boids.length;
+    const burstY = 1 - 2 * (burstIndex + 0.5) / settings.count;
+    const burstRadius = Math.sqrt(1 - burstY * burstY);
+    const burstAngle = burstIndex * Math.PI * (3 - Math.sqrt(5));
     const position = new THREE.Vector3(
       Math.cos(angle) * radius,
       2 + random() * 5,
       Math.sin(angle) * radius
     );
+    const burstDirection = new THREE.Vector3(
+      Math.cos(burstAngle) * burstRadius,
+      burstY,
+      Math.sin(burstAngle) * burstRadius
+    );
+    burstDirection.x += (random() - 0.5) * 0.18;
+    burstDirection.y += (random() - 0.5) * 0.18;
+    burstDirection.z += (random() - 0.5) * 0.18;
+    burstDirection.normalize();
     const velocity = new THREE.Vector3(
       random() - 0.5,
       (random() - 0.5) * 0.5,
@@ -178,6 +192,7 @@ export function make({ THREE, anchor, hue }) {
       material,
       targetQuaternion,
       position,
+      burstDirection,
       velocity,
       wanderPhase: random() * Math.PI * 2,
       colorSpeed,
@@ -244,10 +259,14 @@ export function make({ THREE, anchor, hue }) {
       const frameTime = Math.min(Math.max(dt, 0), 0.05);
       elapsed += frameTime;
       const targetBlend = THREE.MathUtils.clamp(value, 0, 1);
+      const previousBlend = currentBlend;
       currentBlend += (targetBlend - currentBlend) * (1 - Math.exp(-16 * frameTime));
-      const blobAmount = currentBlend;
+      const blendRise = Math.max(0, currentBlend - previousBlend);
+      releaseBurst = Math.min(1, releaseBurst + blendRise);
+      releaseBurst *= Math.exp(-4 * frameTime);
+      const blobAmount = 1 - currentBlend;
       const activity = 1 - 0.92 * blobAmount;
-      const maxSpeed = settings.speed * activity;
+      const maxSpeed = settings.speed * activity + releaseBurst * 5;
       const neighborhoodSquared = settings.neighborhood * settings.neighborhood;
       const separationSquared = separationRadius * separationRadius;
       const steering = new THREE.Vector3();
@@ -355,6 +374,10 @@ export function make({ THREE, anchor, hue }) {
         boid.nextVelocity.copy(boid.velocity)
           .addScaledVector(acceleration, frameTime)
           .clampLength(0, maxSpeed);
+        if (blendRise > 0) {
+          boid.nextVelocity.addScaledVector(boid.burstDirection, blendRise * 10)
+            .clampLength(0, maxSpeed);
+        }
       }
 
       for (const boid of boids) {
