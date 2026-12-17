@@ -66,13 +66,6 @@ export function make({ THREE, anchor, hue }) {
   mirrorContext.fillStyle = mirrorGradient;
   mirrorContext.fillRect(0, 0, 512, 512);
 
-  const lightBand = mirrorContext.createLinearGradient(60, 0, 220, 512);
-  lightBand.addColorStop(0, "rgba(255,255,255,0)");
-  lightBand.addColorStop(0.5, "rgba(255,255,255,0.55)");
-  lightBand.addColorStop(1, "rgba(255,255,255,0)");
-  mirrorContext.fillStyle = lightBand;
-  mirrorContext.fillRect(60, 0, 160, 512);
-
   const reflection = mirrorContext.createRadialGradient(256, 250, 25, 256, 250, 180);
   reflection.addColorStop(0, "rgba(34, 48, 50, 0.72)");
   reflection.addColorStop(0.38, "rgba(48, 67, 69, 0.42)");
@@ -92,6 +85,30 @@ export function make({ THREE, anchor, hue }) {
   mirrorContext.fill();
 
   const mirrorTexture = new THREE.CanvasTexture(mirrorCanvas);
+  const backLightCanvas = document.createElement("canvas");
+  backLightCanvas.width = 512;
+  backLightCanvas.height = 512;
+  const backLightContext = backLightCanvas.getContext("2d");
+  const backLightGradient = backLightContext.createRadialGradient(256, 256, 20, 256, 256, 230);
+  backLightGradient.addColorStop(0, "rgba(255, 248, 218, 1)");
+  backLightGradient.addColorStop(0.38, "rgba(255, 225, 154, 0.82)");
+  backLightGradient.addColorStop(0.72, "rgba(255, 198, 96, 0.32)");
+  backLightGradient.addColorStop(1, "rgba(255, 198, 96, 0)");
+  backLightContext.fillStyle = backLightGradient;
+  backLightContext.fillRect(0, 0, 512, 512);
+
+  const backLightTexture = new THREE.CanvasTexture(backLightCanvas);
+  const backLight = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.65, 3.65),
+    new THREE.MeshBasicMaterial({
+      map: backLightTexture,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+  );
   const mirrorFrameMaterial = new THREE.MeshStandardMaterial({
     color: 0xb7c3c2,
     metalness: 0.75,
@@ -132,10 +149,11 @@ export function make({ THREE, anchor, hue }) {
   rightPanel.position.set(2, 4, 0);
   mirror.position.set(0, 4, -0.12);
   mirrorFrame.position.set(0, 4, -0.19);
+  backLight.position.set(0, 4, -0.27);
   seam.position.set(0, 4, 0.185);
   sweep.position.set(0, 8.3, 0.21);
   sweep.visible = false;
-  anchor.add(leftPanel, rightPanel, mirrorFrame, mirror, seam, sweep);
+  anchor.add(leftPanel, rightPanel, mirrorFrame, backLight, mirror, seam, sweep);
 
   let previousValue = null;
   let sweepElapsed = null;
@@ -145,6 +163,7 @@ export function make({ THREE, anchor, hue }) {
       const opening = value * 2;
       leftPanel.position.x = -2 - opening;
       rightPanel.position.x = 2 + opening;
+      backLight.material.opacity = value * 0.9;
 
       if (value > 0) {
         seam.visible = false;
@@ -173,6 +192,7 @@ export function make({ THREE, anchor, hue }) {
 
     dispose() {
       mirrorTexture.dispose();
+      backLightTexture.dispose();
     }
   };
 }

@@ -85,6 +85,7 @@ export function make({ THREE, anchor, hue } = {}) {
   // Paste a direct link to an MP3 you have the right to use between the quotes.
   // Empty means silence. A dead link, a browser that blocks sound, or no audio
   // at all: nothing happens, and the piece carries on the same.
+  // tools/boost_sound.py makes one from your own sound file, boosted loud.
   const SONG_URL = "";
   let song = null;
 

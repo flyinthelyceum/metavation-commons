@@ -67,19 +67,19 @@
    "g": 8,
    "showing": "piece",
    "piece": "Open Sesame",
-   "commit": "5174d1e",
-   "committed": "2026-12-14T10:26:59-07:00",
-   "blob": "808d47ca5d6f0950b7352ba3ba5f719d2b35c3f4",
-   "published": "2026-12-14T10:27:49-07:00"
+   "commit": "1abcdb2",
+   "committed": "2026-12-17T08:40:52-07:00",
+   "blob": "05500b8a51375aa429e0d527298a0623da2a10a0",
+   "published": "2026-12-17T08:46:58-07:00"
   },
   {
    "g": 9,
    "showing": "piece",
    "piece": "Lights Out",
-   "commit": "14314e1",
-   "committed": "2026-12-17T08:35:17-07:00",
-   "blob": "79389bb95abf004e19c0985f98fd64144f08cc1f",
-   "published": "2026-12-17T08:36:07-07:00"
+   "commit": "a153f8c",
+   "committed": "2026-12-17T08:44:28-07:00",
+   "blob": "8fdfc4c41076310d192d224b263aab26173eda53",
+   "published": "2026-12-17T08:46:58-07:00"
   },
   {
    "g": 10,
@@ -99,7 +99,7 @@
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-17T08:36:07-07:00",
+ "changed_at": "2026-12-17T08:46:58-07:00",
  "frozen": true,
  "frozen_at": "2026-12-16T18:00:00-07:00"
 }
