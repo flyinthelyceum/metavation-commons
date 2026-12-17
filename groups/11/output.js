@@ -85,12 +85,8 @@ export function make({ THREE, anchor, hue }) {
   geometries.set("portrait-dome", portraitGeometry);
   const domeRingGeometry = new THREE.TorusGeometry(0.645, 0.025, 8, 48);
   geometries.set("portrait-ring", domeRingGeometry);
-  const backingGeometry = new THREE.CircleGeometry(0.66, 48);
-  geometries.set("portrait-backing", backingGeometry);
   const nameDotGeometry = new THREE.BoxGeometry(0.018, 0.011, 0.011);
   geometries.set("name-dot", nameDotGeometry);
-  const sidePortraitGeometry = new THREE.PlaneGeometry(0.42, 0.72);
-  geometries.set("side-portrait", sidePortraitGeometry);
 
   function makeMaterial(hsl) {
     const material = new THREE.MeshBasicMaterial({
@@ -208,13 +204,7 @@ export function make({ THREE, anchor, hue }) {
     anchor.add(portraitGroup);
     portraitObjects.push(portraitGroup);
 
-    // The flat circular backing sits behind the front-facing sculpted dome.
-    const backingMaterial = makeMaterial("hsl(" + hueAngle + ", 42%, 24%)");
-    portraitMaterials.push(backingMaterial);
-    const backing = new THREE.Mesh(backingGeometry, backingMaterial);
-    backing.position.set(0, 0, -0.065);
-    portraitGroup.add(backing);
-
+    // One front-facing portrait is mapped directly onto the curved dome.
     const image = new THREE.Mesh(portraitGeometry, imageMaterial);
     portraitGroup.add(image);
 
@@ -223,32 +213,16 @@ export function make({ THREE, anchor, hue }) {
     const ring = new THREE.Mesh(domeRingGeometry, ringMaterial);
     portraitGroup.add(ring);
 
-    // Side photos are profile captures. Their normals are angled 85 degrees
-    // away from the main portrait so they show at near-grazing viewing angles.
-    function addSideProfile(source, localX, angle) {
-      const imageSource = typeof source === "string" && source.startsWith("data:image/")
-        ? source : portrait.image;
-      const sideTexture = new THREE.TextureLoader().load(imageSource);
-      if (THREE.SRGBColorSpace) sideTexture.colorSpace = THREE.SRGBColorSpace;
-      portraitTextures.push(sideTexture);
-      const sideMaterial = new THREE.MeshBasicMaterial({
-        color: 0xffffff, map: sideTexture, transparent: true,
-        opacity: 0.005, depthWrite: false, side: THREE.DoubleSide
-      });
-      materials.push(sideMaterial);
-      portraitMaterials.push(sideMaterial);
-      const sideImage = new THREE.Mesh(sidePortraitGeometry, sideMaterial);
-      sideImage.position.set(localX, 0, 0.215);
-      sideImage.rotation.y = angle;
-      portraitGroup.add(sideImage);
-    }
-    const sideAngle = 85 * Math.PI / 180;
-    addSideProfile(portrait.leftImage, -0.50, -sideAngle);
-    addSideProfile(portrait.rightImage, 0.50, sideAngle);
-
     const labelMaterial = makeMaterial("hsl(" + hueAngle + ", 78%, 88%)");
     portraitMaterials.push(labelMaterial);
     addName(portrait.name, side, 2.54, z, labelMaterial);
+
+    // Once saved, the portrait, dome rim, and name remain visible regardless of
+    // the live room-progress value. Only a new 13th portrait can replace it.
+    for (const material of portraitMaterials) {
+      material.opacity = 1;
+      material.depthWrite = true;
+    }
   }
 
   // Six depth slices; each side gets one of the 12 most-recent scans.
@@ -368,7 +342,7 @@ export function make({ THREE, anchor, hue }) {
         records = parsed.filter(p =>
           p && typeof p.name === 'string' &&
           typeof p.image === 'string' && p.image.startsWith('data:image/')
-        ).slice(0, 12);
+        ).sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0)).slice(0, 12);
       }
     } catch (error) {
       records = [];
@@ -378,7 +352,7 @@ export function make({ THREE, anchor, hue }) {
       records = SEEDED_PORTRAITS.filter(p =>
         p && typeof p.name === 'string' &&
         typeof p.image === 'string' && p.image.startsWith('data:image/')
-      ).slice(0, 12);
+      ).sort((a, b) => (Number(b.created) || 0) - (Number(a.created) || 0)).slice(0, 12);
     }
 
     const signature = records.map(p =>
@@ -429,11 +403,10 @@ export function make({ THREE, anchor, hue }) {
         }
       }
 
-      // The actual face photographs and their tiny labels appear only at 1.0.
-      const portraitsReveal = smoothstep(0.995, 1, progress);
+      // Saved portraits remain visible permanently; progress only controls the hall structure.
       for (const material of portraitMaterials) {
-        material.opacity = 0.005 + 0.995 * portraitsReveal;
-        material.depthWrite = portraitsReveal >= 0.999;
+        material.opacity = 1;
+        material.depthWrite = true;
       }
       thresholdMat.opacity = 0.005 + 0.45 * smoothstep(0, 0.18, progress);
     },

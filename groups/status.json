@@ -76,10 +76,10 @@
    "g": 9,
    "showing": "piece",
    "piece": "Lights Out",
-   "commit": "9393bed",
-   "committed": "2026-12-14T10:30:07-07:00",
-   "blob": "27598de25798197c27af9bb6d4bb5ea2c9476a6b",
-   "published": "2026-12-14T10:47:45-07:00"
+   "commit": "ec4fe5d",
+   "committed": "2026-12-17T08:30:55-07:00",
+   "blob": "0360843674383a517c21dd92776f3debf67f0831",
+   "published": "2026-12-17T08:31:41-07:00"
   },
   {
    "g": 10,
@@ -91,15 +91,15 @@
    "g": 11,
    "showing": "piece",
    "piece": "Brophy Hall (of fame)",
-   "commit": "3e2e076",
-   "committed": "2026-12-17T07:50:41-07:00",
-   "blob": "0b7d048fce0346d745cd415bedb1589c4bc18ff8",
-   "published": "2026-12-17T07:56:46-07:00"
+   "commit": "88fd53b",
+   "committed": "2026-12-17T08:27:42-07:00",
+   "blob": "7d6b8f9f103debd084f6ff379c37062d5ed36078",
+   "published": "2026-12-17T08:31:41-07:00"
   }
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-17T07:56:46-07:00",
+ "changed_at": "2026-12-17T08:31:41-07:00",
  "frozen": true,
  "frozen_at": "2026-12-16T18:00:00-07:00"
 }

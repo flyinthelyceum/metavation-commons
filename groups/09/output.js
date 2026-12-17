@@ -20,6 +20,9 @@
 // near 0, so the room sleeps.
 // v7: he may also bring a song, if a link is put in SONG_URL below. No link, a
 // dead link, a browser that blocks sound: the piece runs exactly the same.
+// v8: music that follows the number, made here with no file: silent at 3 m,
+// louder, clearer and faster as the boards come together. A pasted SONG_URL
+// plays instead, and it also gets louder as you get closer.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function make({ THREE, anchor, hue } = {}) {
@@ -98,6 +101,118 @@ export function make({ THREE, anchor, hue } = {}) {
     } catch (e) { /* nothing to do */ }
     song = null;
   }
+
+  // ── the music (made here, from the number) ──────────────────────────────
+  // The number says how close the two boards are inside 3 metres. On the bench,
+  // press "This is 0" with the boards 3 m apart and "This is 1" with them
+  // touching (press Flip if it runs backwards).
+  //   0     3 m or more apart: silent.
+  //   0.5   about 1.5 m: a low drone and a slow minor tune, quiet and muffled.
+  //   1     touching: loud (capped), fast and clear, with a pounding heartbeat.
+  // It is all made from oscillators: no file to fetch, no import line. Browsers
+  // only allow sound after someone clicks or presses a key on the page, so it
+  // waits for that. If SONG_URL has a link, that song plays instead (see update).
+  // No sound at all, for any reason: the lamps and the face carry on the same.
+  const QUIET = { update() {}, dispose() {} };
+
+  function makeMusic(enabled) {
+    const AC = enabled && typeof window !== "undefined"
+      ? (window.AudioContext || window.webkitAudioContext) : null;
+    if (typeof AC !== "function") return QUIET;
+
+    const TUNE = [57, 60, 64, 60, 57, 60, 65, 64]; // a minor tune, as note numbers
+    const hz = n => 440 * Math.pow(2, (n - 69) / 12);
+    let ctx = null, master = null, muffle = null;
+    const drones = [];
+    let nextAt = 0, count = 0, lastLevel = -1;
+
+    const wake = () => {
+      if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+    };
+    window.addEventListener("pointerdown", wake);
+    window.addEventListener("keydown", wake);
+
+    function build() {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = 0;
+      master.connect(ctx.destination);
+      muffle = ctx.createBiquadFilter();   // far away sounds muffled, close sounds clear
+      muffle.type = "lowpass";
+      muffle.frequency.value = 300;
+      muffle.connect(master);
+      const droneGain = ctx.createGain();
+      droneGain.gain.value = 0.25;
+      droneGain.connect(muffle);
+      for (const f of [55, 55.4, 82.4]) {  // two A's a hair apart beat slowly; an E above
+        const o = ctx.createOscillator();
+        o.type = "sawtooth";
+        o.frequency.value = f;
+        o.connect(droneGain);
+        o.start();
+        drones.push(o);
+      }
+    }
+
+    function note(freq, at, len, vol, type, into) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, at);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+      o.connect(g);
+      g.connect(into);
+      o.start(at);
+      o.stop(at + len + 0.05);
+      return o;
+    }
+
+    function heartbeat(at, vol) {         // lub, dub: a low thump that drops in pitch
+      for (const [after, v] of [[0, vol], [0.18, vol * 0.7]]) {
+        const o = note(80, at + after, 0.2, v, "sine", master); // skips the muffle: stays punchy
+        o.frequency.exponentialRampToValueAtTime(40, at + after + 0.15);
+      }
+    }
+
+    return {
+      update(level) {
+        if (!ctx) {
+          if (level < 0.02) return;        // asleep: don't even start the sound system
+          build();
+        }
+        const now = ctx.currentTime;
+        if (Math.abs(level - lastLevel) > 0.005) {
+          lastLevel = level;
+          // ▼ where the number meets the music: louder and clearer as you get closer ▼
+          master.gain.setTargetAtTime(0.25 * level * level, now, 0.15); // never louder than 0.25
+          muffle.frequency.setTargetAtTime(300 + 2700 * level, now, 0.2);
+        }
+        if (ctx.state !== "running" || level < 0.02) { nextAt = now + 0.1; return; }
+        const beat = 60 / (60 + 80 * level);   // 60 beats a minute at 3 m, 140 touching
+        if (nextAt < now) nextAt = now + 0.05; // after a pause, don't play the backlog
+        while (nextAt < now + 0.15) {          // plan the next notes a moment ahead
+          const n = TUNE[count % TUNE.length];
+          if (level > 0.25) note(hz(n), nextAt, beat * 0.9, 0.3, "triangle", muffle);
+          if (level > 0.6 && count % 2 === 0) heartbeat(nextAt, 0.8 * level);
+          if (level > 0.85 && count % 4 === 0) note(hz(n + 13), nextAt, beat * 2, 0.08, "square", muffle);
+          nextAt += beat;
+          count++;
+        }
+      },
+      dispose() {
+        window.removeEventListener("pointerdown", wake);
+        window.removeEventListener("keydown", wake);
+        if (!ctx) return;
+        try { drones.forEach(o => o.stop()); ctx.close(); } catch (e) { /* already gone */ }
+        ctx = null;
+      }
+    };
+  }
+
+  let music = QUIET;
+  try { music = makeMusic(!SONG_URL); } catch (e) { music = QUIET; }
 
   const lamps = [];
   const half = SPAN / 2;
@@ -200,9 +315,16 @@ export function make({ THREE, anchor, hue } = {}) {
         lamp.halo.scale.setScalar(0.4 + 0.6 * lit);
         lamp.cord.material.opacity = 0.06 + 0.10 * lit;
       }
+
+      // The music follows the same eased number as the lamps. Sound is never
+      // worth an error: if it fails once, it goes quiet for good.
+      try { music.update(shown); } catch (e) { try { music.dispose(); } catch (e2) {} music = QUIET; }
+      if (song) { try { song.volume = Math.min(1, 0.15 + 0.85 * shown); } catch (e) { /* keep going */ } }
     },
 
     dispose() {
+      try { music.dispose(); } catch (e) { /* already gone */ }
+      stopSong();
       bulbGeo.dispose();
       haloGeo.dispose();
       cordGeo.dispose();
