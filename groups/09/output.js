@@ -23,6 +23,8 @@
 // v8: music that follows the number, made here with no file: silent at 3 m,
 // louder, clearer and faster as the boards come together. A pasted SONG_URL
 // plays instead, and it also gets louder as you get closer.
+// v9 (Monday's change): the lamps glow warmer as the value rises. The first
+// lamps to catch are a cool, pale tone; by 1 every lamp has turned a warm amber.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function make({ THREE, anchor, hue } = {}) {
@@ -44,6 +46,12 @@ export function make({ THREE, anchor, hue } = {}) {
   const hueNum = Number(hue);
   const HUE = Number.isFinite(hueNum) ? hueNum : 40; // the room's colour if we get none
   const LIT = new THREE.Color(`hsl(${HUE}, 90%, 64%)`);
+
+  // Monday's change: the colour the lamps glow runs from COOL (low value) to
+  // WARM (value 1). COOL is the room's own hue, pale; WARM is a candle amber.
+  const COOL = new THREE.Color(`hsl(${HUE}, 55%, 78%)`);
+  const WARM = new THREE.Color("hsl(28, 100%, 58%)");
+  const glow = new THREE.Color();
 
   const bulbGeo = new THREE.SphereGeometry(0.3, 14, 10);
   const haloGeo = new THREE.SphereGeometry(0.75, 12, 8);
@@ -275,6 +283,9 @@ export function make({ THREE, anchor, hue } = {}) {
 
       shown += (target - shown) * Math.min(1, step * 3.5);
 
+      // Warmer as the value rises: worked out once a frame, shared by every lamp.
+      glow.copy(COOL).lerp(WARM, shown);
+
       // The face is out whenever the number is above 0.1, and gone whenever it is
       // under. He never turns: he faces the room. He comes in fast from the back
       // wall with a shake, like something running at you, then he holds there.
@@ -308,6 +319,10 @@ export function make({ THREE, anchor, hue } = {}) {
         const flicker = lit < 1
           ? 0.45 + 0.55 * Math.abs(Math.sin(time2 * 31 + lamp.phase * 7) * Math.sin(time2 * 17.3 + lamp.phase * 3))
           : 1;
+
+        lamp.bulb.material.color.copy(glow);
+        lamp.halo.material.color.copy(glow);
+        lamp.cord.material.color.copy(glow);
 
         lamp.bulb.material.opacity = lit * breath * flicker;
         lamp.bulb.scale.setScalar(0.55 + 0.45 * lit);
