@@ -94,12 +94,19 @@
    "commit": "88fd53b",
    "committed": "2026-12-17T08:27:42-07:00",
    "blob": "7d6b8f9f103debd084f6ff379c37062d5ed36078",
-   "published": "2026-12-17T08:31:41-07:00"
+   "published": "2026-12-17T08:31:41-07:00",
+   "problem": {
+    "commit": "878212e",
+    "blob": "0fe873e41d1bb73fdd3040be241654a1f2eab556",
+    "when": "2026-12-17T09:13:40-07:00",
+    "why": "With this file in the room, the page stopped responding (a loop that never ends, or far too much work in one frame).",
+    "validator": 2
+   }
   }
  ],
  "about": "Written by collector/collect.py. What each station in the room is showing, and why a merged file was not let in. status.html shows this file.",
  "freeze_at": "2026-12-16T18:00:00-07:00",
- "changed_at": "2026-12-17T08:46:58-07:00",
+ "changed_at": "2026-12-17T09:13:40-07:00",
  "frozen": true,
  "frozen_at": "2026-12-16T18:00:00-07:00"
 }
