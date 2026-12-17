@@ -1,6 +1,8 @@
 // Brophy Hall (of fame)
-// Portraits are saved by board/camera.html in same-origin localStorage on this device.
+// The standalone scanner saves consented portraits in this browser's Commons storage.
+// The template also includes seeded portraits for the optional local-development workflow.
 const PORTRAIT_STORE_KEY = 'brophy-hall-faces-v1';
+const SEEDED_PORTRAITS = [];
 
 export function make({ THREE, anchor, hue }) {
   const hueAngle = Math.round(Number.isFinite(hue) ? hue : 188);
@@ -87,6 +89,8 @@ export function make({ THREE, anchor, hue }) {
   geometries.set("portrait-backing", backingGeometry);
   const nameDotGeometry = new THREE.BoxGeometry(0.018, 0.011, 0.011);
   geometries.set("name-dot", nameDotGeometry);
+  const sidePortraitGeometry = new THREE.PlaneGeometry(0.42, 0.72);
+  geometries.set("side-portrait", sidePortraitGeometry);
 
   function makeMaterial(hsl) {
     const material = new THREE.MeshBasicMaterial({
@@ -219,6 +223,29 @@ export function make({ THREE, anchor, hue }) {
     const ring = new THREE.Mesh(domeRingGeometry, ringMaterial);
     portraitGroup.add(ring);
 
+    // Side photos are profile captures. Their normals are angled 85 degrees
+    // away from the main portrait so they show at near-grazing viewing angles.
+    function addSideProfile(source, localX, angle) {
+      const imageSource = typeof source === "string" && source.startsWith("data:image/")
+        ? source : portrait.image;
+      const sideTexture = new THREE.TextureLoader().load(imageSource);
+      if (THREE.SRGBColorSpace) sideTexture.colorSpace = THREE.SRGBColorSpace;
+      portraitTextures.push(sideTexture);
+      const sideMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffffff, map: sideTexture, transparent: true,
+        opacity: 0.005, depthWrite: false, side: THREE.DoubleSide
+      });
+      materials.push(sideMaterial);
+      portraitMaterials.push(sideMaterial);
+      const sideImage = new THREE.Mesh(sidePortraitGeometry, sideMaterial);
+      sideImage.position.set(localX, 0, 0.215);
+      sideImage.rotation.y = angle;
+      portraitGroup.add(sideImage);
+    }
+    const sideAngle = 85 * Math.PI / 180;
+    addSideProfile(portrait.leftImage, -0.50, -sideAngle);
+    addSideProfile(portrait.rightImage, 0.50, sideAngle);
+
     const labelMaterial = makeMaterial("hsl(" + hueAngle + ", 78%, 88%)");
     portraitMaterials.push(labelMaterial);
     addName(portrait.name, side, 2.54, z, labelMaterial);
@@ -249,7 +276,7 @@ export function make({ THREE, anchor, hue }) {
   addBox(8.3, 0.055, 0.10, 0, 0.07, -5.28, thresholdMat);
 
   // A permanent, clickable scanner kiosk sits just inside the Hall of Fame entrance.
-  // Its front faces the entrance (local -Z); flip the screen texture so its lettering reads correctly.
+  // The Commons click handler opens board/camera.html when this screen is selected.
   const kioskGroup = new THREE.Group();
   kioskGroup.position.set(-3.55, 0, -5.34);
   kioskGroup.rotation.y = Math.PI;
@@ -263,7 +290,9 @@ export function make({ THREE, anchor, hue }) {
     return mesh;
   }
 
-  const kioskFrameMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(`hsl(${hueAngle}, 35%, 22%)`) });
+  const kioskFrameMaterial = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(`hsl(${hueAngle}, 35%, 22%)`)
+  });
   const kioskBaseMaterial = new THREE.MeshBasicMaterial({ color: 0x111b22 });
   materials.push(kioskFrameMaterial, kioskBaseMaterial);
   kioskBox(1.12, 0.16, 0.72, 0, 0.08, 0, kioskBaseMaterial);
@@ -318,12 +347,14 @@ export function make({ THREE, anchor, hue }) {
   function clearPortraits() {
     for (const object of portraitObjects) anchor.remove(object);
     portraitObjects.length = 0;
+
     for (const material of portraitMaterials) {
       material.dispose();
       const index = materials.indexOf(material);
       if (index >= 0) materials.splice(index, 1);
     }
     portraitMaterials.length = 0;
+
     for (const texture of portraitTextures) texture.dispose();
     portraitTextures.length = 0;
   }
@@ -333,16 +364,28 @@ export function make({ THREE, anchor, hue }) {
     try {
       const parsed = typeof localStorage === 'undefined' ? [] :
         JSON.parse(localStorage.getItem(PORTRAIT_STORE_KEY) || '[]');
-      if (Array.isArray(parsed)) records = parsed.filter(p =>
+      if (Array.isArray(parsed)) {
+        records = parsed.filter(p =>
+          p && typeof p.name === 'string' &&
+          typeof p.image === 'string' && p.image.startsWith('data:image/')
+        ).slice(0, 12);
+      }
+    } catch (error) {
+      records = [];
+    }
+
+    if (!records.length && Array.isArray(SEEDED_PORTRAITS)) {
+      records = SEEDED_PORTRAITS.filter(p =>
         p && typeof p.name === 'string' &&
         typeof p.image === 'string' && p.image.startsWith('data:image/')
       ).slice(0, 12);
-    } catch (error) { records = []; }
+    }
 
     const signature = records.map(p =>
       [p.name, p.created || '', p.image.length, p.image.slice(0, 48), p.image.slice(-48)].join(':')
     ).join('|');
     if (signature === portraitSignature) return;
+
     portraitSignature = signature;
     clearPortraits();
 
@@ -370,7 +413,6 @@ export function make({ THREE, anchor, hue }) {
     portraitChannel = new BroadcastChannel(PORTRAIT_STORE_KEY);
     portraitChannel.addEventListener('message', syncPortraits);
   }
-  // Poll as a fallback for browsers that do not deliver cross-tab notifications reliably.
   portraitPoll = setInterval(syncPortraits, 1500);
 
   return {
@@ -397,8 +439,13 @@ export function make({ THREE, anchor, hue }) {
     },
 
     dispose() {
-      if (storageListener && typeof window !== 'undefined') window.removeEventListener('storage', storageListener);
-      if (portraitChannel) { portraitChannel.removeEventListener('message', syncPortraits); portraitChannel.close(); }
+      if (storageListener && typeof window !== 'undefined') {
+        window.removeEventListener('storage', storageListener);
+      }
+      if (portraitChannel) {
+        portraitChannel.removeEventListener('message', syncPortraits);
+        portraitChannel.close();
+      }
       if (portraitPoll !== null) clearInterval(portraitPoll);
       clearPortraits();
       for (const mesh of meshes) anchor.remove(mesh);
